@@ -109,67 +109,6 @@ public static class DisplayNative
         public uint hwModeSetOnly;
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 12)]
-    public struct NV_TIMING_FLAG
-    {
-        [FieldOffset(0)] public ushort flags;
-        [FieldOffset(4)] public byte formatId;
-        [FieldOffset(8)] public byte scaling;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    public struct NV_TIMING_INPUT
-    {
-        public uint version;
-        public uint width;
-        public uint height;
-        public float rr;
-        public NV_TIMING_FLAG flag;
-        public int type;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    public struct NV_DISPLAYCONFIG_PATH_ADVANCED_TARGET_INFO_V1
-    {
-        public uint version;
-        public int rotation;
-        public int scaling;
-        public uint refreshRate1K;
-        public uint flags;
-        public int connector;
-        public uint tvFormat;
-        public int timingOverride;
-        public NV_TIMING timing;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    public struct NV_DISPLAYCONFIG_PATH_TARGET_INFO_V2
-    {
-        public uint displayId;
-        public IntPtr details;
-        public uint targetId;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    public struct NV_DISPLAYCONFIG_SOURCE_MODE_INFO_V1
-    {
-        public uint width, height, colorDepth, colorFormat;
-        public int posX, posY;
-        public uint spanningOrientation, flags;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    public struct NV_DISPLAYCONFIG_PATH_INFO_V2
-    {
-        public uint version;
-        public uint sourceId;
-        public uint targetInfoCount;
-        public IntPtr targetInfo;
-        public IntPtr sourceModeInfo;
-        public uint flags;
-        public IntPtr osAdapterID;
-    }
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern bool EnumDisplaySettingsEx(string lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode, int dwFlags);
 
@@ -184,7 +123,6 @@ public static class DisplayNative
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int InitDel();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int IdByNameDel([MarshalAs(UnmanagedType.LPStr)] string name, out uint id);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int GetTimingDel(uint id, ref NV_TIMING_INPUT input, out NV_TIMING timing);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int EnumCustomDel(uint id, uint index, ref NV_CUSTOM_DISPLAY display);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int TryCustomDel(uint[] ids, uint count, ref NV_CUSTOM_DISPLAY display);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int SaveCustomDel(uint[] ids, uint count, uint outputOnly, uint monitorOnly);
@@ -608,41 +546,12 @@ public static class DisplayNative
 }
 
 $script:DisplayModes = [ordered]@{
-    fhd = [pscustomobject]@{
-        Name        = 'fhd'
-        Kind        = 'Custom'
-        Width       = 1920
-        Height      = 1080
-        Refresh     = 160
-        Scaling     = 5
-        Label       = '1920x1080 @ 160 Hz (16:9 FPS, barras)'
-    }
-    qhd = [pscustomobject]@{
-        Name        = 'qhd'
+    wqhd = [pscustomobject]@{
+        Name        = 'wqhd'
         Kind        = 'Custom'
         Width       = 2560
         Height      = 1440
         Refresh     = 160
-        Scaling     = 5
-        Label       = '2560x1440 @ 160 Hz (16:9 sharp, barras)'
-    }
-    cs = [pscustomobject]@{
-        Name        = 'cs'
-        Kind        = 'Custom'
-        Width       = 1440
-        Height      = 1080
-        Refresh     = 160
-        Scaling     = 2
-        Label       = '1440x1080 @ 160 Hz (4:3 para 16:9, FPS)'
-    }
-    cs1440 = [pscustomobject]@{
-        Name        = 'cs1440'
-        Kind        = 'Custom'
-        Width       = 1920
-        Height      = 1440
-        Refresh     = 160
-        Scaling     = 2
-        Label       = '1920x1440 @ 160 Hz (4:3 para 16:9, sharp)'
     }
     uw = [pscustomobject]@{
         Name        = 'uw'
@@ -650,8 +559,6 @@ $script:DisplayModes = [ordered]@{
         Width       = 3440
         Height      = 1440
         Refresh     = 100
-        Scaling     = 5
-        Label       = '3440x1440 @ 100 Hz (ultrawide nativo)'
     }
 }
 
@@ -723,7 +630,6 @@ function Get-DisplayScalingName {
     param([int]$Scaling)
 
     switch ($Scaling) {
-        2   { return 'GPU Full-screen' }
         5   { return 'GPU Aspect Ratio' }
         0   { return 'padrao' }
         default { return ('desconhecido (' + $Scaling + ')') }
@@ -759,11 +665,6 @@ function Write-DisplaySuccess {
     Write-Host ('[OK] ' + $Message) -ForegroundColor Green
 }
 
-function Write-DisplayWarning {
-    param([string]$Message)
-    Write-Host ('[AVISO] ' + $Message) -ForegroundColor Yellow
-}
-
 function Show-CustomModes {
     param([object[]]$Displays)
 
@@ -796,12 +697,9 @@ function Show-DisplayHelp {
     Write-Host 'display - alterna o modo do monitor principal' -ForegroundColor Cyan
     Write-Host ''
     Write-Host 'Uso:' -ForegroundColor White
-    Write-Host '  display fhd     1920x1080 @ 160 Hz  (16:9 FPS, barras laterais)'
-    Write-Host '  display qhd     2560x1440 @ 160 Hz  (16:9 sharp, barras laterais)'
-    Write-Host '  display cs      1440x1080 @ 160 Hz  (4:3 esticado ate 16:9, FPS)'
-    Write-Host '  display cs1440  1920x1440 @ 160 Hz  (4:3 esticado ate 16:9, sharp)'
-    Write-Host '  display uw      3440x1440 @ 100 Hz  (ultrawide nativo)'
-    Write-Host '  display help    mostra esta ajuda'
+    Write-Host '  display wqhd  2560x1440 @ 160 Hz  (16:9; use no CS2 com Fullscreen Windowed + 4:3)'
+    Write-Host '  display uw    3440x1440 @ 100 Hz  (ultrawide nativo)'
+    Write-Host '  display help  mostra esta ajuda'
     Write-Host ''
 
     if ($null -ne $mode) {
@@ -821,11 +719,12 @@ function Show-DisplayHelp {
     Write-Host ''
 
     Write-Host 'Observacoes:' -ForegroundColor White
-    Write-Host '  - display cs e cs1440 usam scaling GPU Full-screen; o desktop fica esticado enquanto um deles estiver ativo.'
-    Write-Host '  - display fhd, qhd e uw usam scaling GPU Aspect Ratio (barras no desktop).'
-    Write-Host '  - No OSD do monitor, mantenha Aspect Ratio/Original para os modos CS mostrarem barras nas laterais.'
+    Write-Host '  - display wqhd usa scaling GPU Aspect Ratio e deixa o desktop 16:9 com barras.'
+    Write-Host '  - No CS2, use Display Mode = Fullscreen Windowed, Aspect Ratio = 4:3 e resolucao 4:3.'
+    Write-Host '    O jogo estica o 4:3 dentro da janela 16:9; o resto do ultrawide fica preto.'
+    Write-Host '  - No OSD do monitor, mantenha Aspect Ratio/Original.'
     Write-Host '  - A resolucao ativa nao e gravada como padrao do Windows.'
-    Write-Host '  - Requer driver NVIDIA e os modos customizados 160 Hz criados no NVIDIA Control Panel.'
+    Write-Host '  - Requer driver NVIDIA e o modo customizado 2560x1440 @ 160 Hz.'
     Write-Host ''
 }
 
@@ -847,6 +746,7 @@ function Set-DisplayTarget {
     [CmdletBinding()]
     param([object]$Target)
 
+    $aspectScaling = 5
     $originalMode = $null
     $originalScaling = -1
     try {
@@ -892,7 +792,7 @@ function Set-DisplayTarget {
         }
     }
 
-    $scalingStatus = [DisplayNative]::SetScaling($Target.Scaling)
+    $scalingStatus = [DisplayNative]::SetScaling($aspectScaling)
     if ($scalingStatus -ne 0) {
         Write-DisplayError ('Nao foi possivel ajustar o scaling: ' + (Get-NvApiStatusText -Code $scalingStatus))
         [void][DisplayNative]::RevertCustomDisplay()
@@ -908,17 +808,17 @@ function Set-DisplayTarget {
         Restore-DisplayState -OriginalMode $originalMode -OriginalScaling $originalScaling
         return 1
     }
-    if ($nowScaling -ne $Target.Scaling) {
+    if ($nowScaling -ne $aspectScaling) {
         Write-DisplayError ('A verificacao do scaling falhou (atual: {0}, esperado: {1}).' -f `
-            (Get-DisplayScalingName -Scaling ([int]$nowScaling)), (Get-DisplayScalingName -Scaling ([int]$Target.Scaling)))
+            (Get-DisplayScalingName -Scaling ([int]$nowScaling)), (Get-DisplayScalingName -Scaling $aspectScaling))
         [void][DisplayNative]::RevertCustomDisplay()
         Restore-DisplayState -OriginalMode $originalMode -OriginalScaling $originalScaling
         return 1
     }
 
     Write-DisplaySuccess ('Resolucao alterada para {0}x{1} @ {2} Hz.' -f $now.Width, $now.Height, $now.Refresh)
-    if ($Target.Scaling -eq 2) {
-        Write-Host 'CS: 4:3 esticado ate 16:9. O monitor deve estar em Aspect Ratio/Original para mostrar as barras.' -ForegroundColor Gray
+    if ($Target.Name -eq 'wqhd') {
+        Write-Host 'Desktop 16:9 com barras. No CS2: Fullscreen Windowed + resolucao 4:3 (1280x960, 1440x1080 ou 1920x1440).' -ForegroundColor Gray
     }
     elseif ($Target.Name -eq 'uw') {
         Write-Host 'Ultrawide nativo em 100 Hz.' -ForegroundColor Gray

@@ -1,31 +1,52 @@
 # display-preset
 
-CLI em PowerShell para alternar **resolução, taxa de atualização e scaling** do monitor principal no Windows, pensada para um setup **LG UltraGear 3440×1440 21:9** com NVIDIA.
-
-O comando é `display`. Cada preset é uma combinação de resolução, refresh e `NV_SCALING`:
+CLI em PowerShell para alternar entre dois presets de display no Windows, pensada para um setup **LG UltraGear 3440×1440 21:9** com NVIDIA:
 
 | Comando | Resolução | Scaling | Uso |
 |---|---|---|---|
-| `display fhd` | 1920×1080 @ 160 Hz | GPU Aspect Ratio | Desktop 16:9 com barras; FPS |
-| `display qhd` | 2560×1440 @ 160 Hz | GPU Aspect Ratio | Desktop 16:9 com barras; mais nítido |
-| `display cs` | 1440×1080 @ 160 Hz | GPU Full-screen | CS 4:3 esticado até 16:9; FPS |
-| `display cs1440` | 1920×1440 @ 160 Hz | GPU Full-screen | CS 4:3 esticado até 16:9; mais nítido |
+| `display wqhd` | 2560×1440 @ 160 Hz | GPU Aspect Ratio | Desktop 16:9 com barras; base para CS2 em Fullscreen Windowed |
 | `display uw` | 3440×1440 @ 100 Hz | GPU Aspect Ratio | Ultrawide nativo |
+| `display help` | — | — | Mostra estado e instruções |
 
-Os presets `cs` e `cs1440` usam timing de saída 16:9 (1920×1080 e 2560×1440, respectivamente). Assim, o 4:3 é esticado **apenas até 16:9**; o monitor, em `Aspect Ratio/Original`, mostra esse 16:9 centralizado com barras nas laterais do ultrawide.
+## Como jogar CS2 4:3 esticado até 16:9
+
+O método que funciona é **Fullscreen Windowed**, com o desktop em 16:9 e scaling Aspect Ratio:
+
+1. No PowerShell:
+
+   ```powershell
+   display wqhd
+   ```
+
+   Isso deixa o Windows em **2560×1440 @ 160 Hz** com GPU Aspect Ratio. O desktop fica 16:9 centralizado, com barras laterais.
+
+2. No OSD do monitor, mantenha **Aspect Ratio/Original** (não `Full Wide`).
+
+3. No CS2, em **Settings → Video**:
+   - **Display Mode:** `Fullscreen Windowed`
+   - **Aspect Ratio:** `Normal 4:3`
+   - **Resolution:** `1280x960`, `1440x1080` ou `1920x1440`
+   - **Refresh Rate:** `160 Hz`
+
+4. Resultado: o CS2 estica o 4:3 dentro da janela 16:9, e o restante do ultrawide fica preto — 4:3 esticado até 16:9, com barras.
+
+5. Ao terminar:
+
+   ```powershell
+   display uw
+   ```
+
+   Volta ao ultrawide nativo em 100 Hz.
+
+> O Fullscreen Windowed adiciona algum input lag em relação ao exclusive fullscreen. É o trade-off desse método.
 
 ## Requisitos
 
 - Windows 10/11 com Windows PowerShell 5.1.
 - GPU e driver NVIDIA com `nvapi64.dll`.
-- Modos customizados salvos no driver NVIDIA (o script enumera; não inventa timing):
-  - `1920×1080 @ 160 Hz` com timing de saída `3440×1440 @ 160 Hz` → `fhd`
-  - `2560×1440 @ 160 Hz` com timing de saída `3440×1440 @ 160 Hz` → `qhd`
-  - `1440×1080 @ 160 Hz` com timing de saída `1920×1080 @ 160 Hz` → `cs`
-  - `1920×1440 @ 160 Hz` com timing de saída `2560×1440 @ 160 Hz` → `cs1440`
-- OSD do monitor em **Aspect Ratio/Original** (não `Full Wide`) para os modos CS mostrarem as barras.
-
-Os modos customizados podem ser criados no NVIDIA Control Panel em **Display → Change resolution → Customize**. O driver precisa aceitar o teste; o script não força timing fora do que já está salvo.
+- Modo customizado salvo no driver NVIDIA:
+  - **2560×1440 @ 160 Hz** com timing de saída **3440×1440 @ 160 Hz** → usado pelo `wqhd`.
+- O modo customizado pode ser criado no NVIDIA Control Panel em **Display → Change resolution → Customize**. O script enumera o driver; não inventa timing.
 
 ## Instalação
 
@@ -64,38 +85,32 @@ display help
 ## Uso
 
 ```powershell
-display fhd
-# [OK] Resolucao alterada para 1920x1080 @ 160 Hz.
-# Desktop: 16:9 centralizado com barras laterais.
+display wqhd
+# [OK] Resolucao alterada para 2560x1440 @ 160 Hz.
+# Desktop 16:9 com barras. No CS2: Fullscreen Windowed + resolucao 4:3.
 # Scaling: GPU Aspect Ratio
 
-display cs
-# [OK] Resolucao alterada para 1440x1080 @ 160 Hz.
-# CS: 4:3 esticado ate 16:9. O monitor deve estar em Aspect Ratio/Original.
-# Scaling: GPU Full-screen
-
-display qhd
-display cs1440
 display uw
+# [OK] Resolucao alterada para 3440x1440 @ 100 Hz.
+# Ultrawide nativo em 100 Hz.
+# Scaling: GPU Aspect Ratio
 ```
 
 Sem argumentos, com `help`, `-h`, `--help` ou `?`, o comando mostra a ajuda, o modo atual e os modos customizados encontrados.
 
 ## Como funciona
 
-- **Modo padrão (`uw`)**: usa `ChangeDisplaySettingsEx` com `CDS_TEST` antes de aplicar e verifica o modo depois.
-- **Modos customizados (`fhd`, `qhd`, `cs`, `cs1440`)**: usa NVAPI (`NvAPI_DISP_EnumCustomDisplay`, `NvAPI_DISP_TryCustomDisplay`, `NvAPI_DISP_SaveCustomDisplay`) para aplicar o modo já salvo no driver e confirmar resolução/refresh.
-- **Scaling**: usa NVAPI (`NvAPI_DISP_GetDisplayConfig`/`SetDisplayConfig`) com `NV_SCALING`:
-  - `2` = GPU Full-screen
-  - `5` = GPU Aspect Ratio
+- **`wqhd`**: aplica o modo customizado 2560×1440@160 via NVAPI (`NvAPI_DISP_EnumCustomDisplay`, `NvAPI_DISP_TryCustomDisplay`, `NvAPI_DISP_SaveCustomDisplay`) e confirma resolução/refresh.
+- **`uw`**: usa `ChangeDisplaySettingsEx` com `CDS_TEST` antes de aplicar e verifica o modo depois.
+- **Scaling**: usa NVAPI (`NvAPI_DISP_GetDisplayConfig`/`SetDisplayConfig`) com `NV_SCALING = 5` (GPU Aspect Ratio).
 - Se a aplicação ou a verificação falhar, o script tenta reverter para o modo/scaling anteriores.
 
 ## Observações importantes
 
-- **`display cs` e `display cs1440` mudam o scaling global para GPU Full-screen**. Enquanto um deles estiver ativo, o desktop também fica esticado; o jogo cobre a tela. Rode `display fhd`, `display qhd` ou `display uw` para voltar ao Aspect Ratio.
-- O scaling é uma configuração global da NVIDIA; não existe scaling por jogo no driver. O fluxo é trocar o preset antes/depois do jogo.
-- O script não grava a resolução ativa como padrão do Windows. O modo customizado e o scaling ficam salvos no driver NVIDIA, mas a resolução de boot não é alterada.
-- Atualizações de driver podem remover modos customizados; recrie-os no NVIDIA Control Panel se o script informar que não foram encontrados.
+- O `wqhd` mantém **GPU Aspect Ratio**. O stretch do CS2 acontece dentro da janela 16:9 do Fullscreen Windowed.
+- O desktop em `wqhd` tem 2560×1440 com barras laterais; o CS2 cobre a tela inteira durante o jogo.
+- O script não grava a resolução ativa como padrão do Windows.
+- Atualizações de driver podem remover o modo customizado; recrie-o no NVIDIA Control Panel se o script informar que não encontrou.
 - Não requer administrador para alternar os presets.
 
 ## Estrutura
@@ -111,15 +126,15 @@ display-preset/
 
 ## Validação
 
-- Testes unitários: `Invoke-Pester` com Pester 3.4 (30 testes).
+- Testes unitários com Pester 3.4 (23 testes).
 - Testado no Windows 11, PowerShell 5.1, NVIDIA RTX 3050 Laptop, LG UltraGear 3440×1440.
-- Presets validados: `fhd`, `qhd`, `cs`, `cs1440`, `uw`; scaling 2/5 lido de volta do driver.
+- Presets validados: `wqhd` (2560×1440@160) e `uw` (3440×1440@100); scaling 5 lido de volta do driver.
 
 ## Limitações
 
 - Depende de driver NVIDIA/NVAPI; não funciona com AMD/Intel.
-- Depende dos modos customizados existirem no driver.
-- A geometria final dos modos CS depende do OSD do monitor estar em Aspect Ratio/Original.
+- Depende do modo customizado 2560×1440@160 existir no driver.
+- Fullscreen Windowed adiciona input lag em relação ao exclusive fullscreen.
 - Se o link/cabo não suportar o timing, o driver recusa e o script não altera nada.
 
 ## Licença
