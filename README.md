@@ -1,10 +1,10 @@
 # display-preset
 
-CLI em PowerShell para alternar entre dois presets de display no Windows, pensada para um setup **LG UltraGear 3440×1440 21:9** com NVIDIA:
+CLI em PowerShell para alternar entre dois presets de display no Windows, pensada para monitores ultrawide **3440×1440 (21:9)** com GPU NVIDIA:
 
 | Comando | Resolução | Scaling | Uso |
 |---|---|---|---|
-| `display wqhd` | 2560×1440 @ 160 Hz | GPU Aspect Ratio | Desktop 16:9 com barras; base para CS2 em Fullscreen Windowed |
+| `display wqhd` | 2560×1440 @ 160 Hz | GPU Aspect Ratio | Desktop 16:9 com barras; base para jogos em Fullscreen Windowed |
 | `display uw` | 3440×1440 @ 100 Hz | GPU Aspect Ratio | Ultrawide nativo |
 | `display help` | — | — | Mostra estado e instruções |
 
@@ -50,22 +50,22 @@ O método que funciona é **Fullscreen Windowed**, com o desktop em 16:9 e scali
 
 ## Instalação
 
-Clone o repositório:
+Clone o repositório para uma pasta local:
 
 ```powershell
-git clone git@github.com:amorimluiz/display-preset.git C:\Users\amori\projects\display-preset
+git clone <url-do-repositorio> C:\Tools\display-preset
 ```
 
 Crie o link de instalação. Um **junction** funciona sem privilégios de administrador:
 
 ```powershell
-New-Item -ItemType Junction -Path C:\Scripts\Display -Target C:\Users\amori\projects\display-preset
+New-Item -ItemType Junction -Path C:\Scripts\Display -Target C:\Tools\display-preset
 ```
 
 Se preferir um symlink de verdade (requer Developer Mode ou elevação):
 
 ```powershell
-New-Item -ItemType SymbolicLink -Path C:\Scripts\Display -Target C:\Users\amori\projects\display-preset
+New-Item -ItemType SymbolicLink -Path C:\Scripts\Display -Target C:\Tools\display-preset
 ```
 
 Adicione a função ao `$PROFILE`:
@@ -107,8 +107,8 @@ Sem argumentos, com `help`, `-h`, `--help` ou `?`, o comando mostra a ajuda, o m
 
 ## Observações importantes
 
-- O `wqhd` mantém **GPU Aspect Ratio**. O stretch do CS2 acontece dentro da janela 16:9 do Fullscreen Windowed.
-- O desktop em `wqhd` tem 2560×1440 com barras laterais; o CS2 cobre a tela inteira durante o jogo.
+- O `wqhd` mantém **GPU Aspect Ratio**. O stretch do jogo acontece dentro da janela 16:9 do Fullscreen Windowed.
+- O desktop em `wqhd` tem 2560×1440 com barras laterais; o jogo cobre a tela inteira durante a partida.
 - O script não grava a resolução ativa como padrão do Windows.
 - Atualizações de driver podem remover o modo customizado; recrie-o no NVIDIA Control Panel se o script informar que não encontrou.
 - Não requer administrador para alternar os presets.
@@ -126,9 +126,9 @@ display-preset/
 
 ## Validação
 
-- Testes unitários com Pester 3.4 (23 testes).
-- Testado no Windows 11, PowerShell 5.1, NVIDIA RTX 3050 Laptop, LG UltraGear 3440×1440.
-- Presets validados: `wqhd` (2560×1440@160) e `uw` (3440×1440@100); scaling 5 lido de volta do driver.
+- 23 testes unitários com Pester 3.4.
+- Presets `wqhd` e `uw` aplicados e verificados em Windows 10/11 com PowerShell 5.1 e driver NVIDIA.
+- O scaling GPU Aspect Ratio é lido de volta do driver após cada troca.
 
 ## Limitações
 
